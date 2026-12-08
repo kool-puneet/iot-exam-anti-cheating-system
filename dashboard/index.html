@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Anti-Cheat Dashboard — Suspicious Activity Monitor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #fafafa;
+    --surface: #ffffff;
+    --border: #ececec;
+    --text: #111111;
+    --text-muted: #6b6b6b;
+    --text-soft: #9a9a9a;
+    --ok: #16a34a;
+    --warn: #d97706;
+    --danger: #dc2626;
+    --shadow: 0 1px 2px rgba(0,0,0,.03), 0 4px 12px rgba(0,0,0,.04);
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    background: var(--bg); color: var(--text); min-height: 100vh;
+    -webkit-font-smoothing: antialiased; font-size: 14px; line-height: 1.5;
+  }
+  .container { max-width: 1200px; margin: 0 auto; padding: 32px 40px 64px; }
+
+  header.top {
+    display: flex; align-items: center; justify-content: space-between;
+    padding-bottom: 24px; border-bottom: 1px solid var(--border); margin-bottom: 32px;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo {
+    width: 36px; height: 36px; border-radius: 10px; background: #111;
+    display: grid; place-items: center; color: #fff; font-weight: 700;
+  }
+  .brand h1 { font-size: 18px; font-weight: 600; margin: 0; letter-spacing: -0.01em; }
+  .brand p { margin: 0; font-size: 12px; color: var(--text-muted); }
+  .status-pill {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: #fff; border: 1px solid var(--border);
+    padding: 8px 14px; border-radius: 999px; font-size: 12px; font-weight: 500;
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ok); animation: pulse 2s infinite; }
+  .dot.offline { background: var(--danger); animation: none; }
+  @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: .4; } }
+  .header-right { display: flex; align-items: center; gap: 16px; }
+  .time { font-family: 'JetBrains Mono', monospace; font-size: 13px; color: var(--text-muted); }
+
+  .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-bottom: 32px; }
+  .stat {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 20px 22px; box-shadow: var(--shadow);
+  }
+  .stat .label {
+    font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--text-soft); font-weight: 500; margin-bottom: 10px;
+  }
+  .stat .value { font-size: 30px; font-weight: 600; letter-spacing: -0.02em; }
+  .stat .sub { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+  .stat .value .unit { font-size: 14px; color: var(--text-muted); font-weight: 400; margin-left: 4px; }
+
+  .section-title { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 16px; }
+  .section-title h2 { font-size: 15px; font-weight: 600; margin: 0; letter-spacing: -0.01em; }
+  .section-title .hint { font-size: 12px; color: var(--text-muted); }
+
+  .grid-main { display: grid; grid-template-columns: 1.3fr 1fr; gap: 24px; }
+
+  /* Single big desk card */
+  .desk-big {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 28px; box-shadow: var(--shadow);
+    transition: border-color .2s;
+  }
+  .desk-big.warn { border-color: #fde68a; background: #fffbf1; }
+  .desk-big.danger { border-color: #fecaca; background: #fef4f4; }
+  .desk-big.caught { background: #dc2626; border-color: #dc2626; color: #fff; }
+  .desk-big.caught .desk-head *, .desk-big.caught .caught-note { color: #fff; }
+  .caught-banner {
+    font-size: 56px; font-weight: 700; letter-spacing: 0.15em;
+    text-align: center; padding: 40px 0 16px; color: #fff;
+    text-shadow: 0 2px 4px rgba(0,0,0,.2);
+  }
+  .caught-note {
+    text-align: center; font-size: 13px; text-transform: uppercase;
+    letter-spacing: 0.1em; color: rgba(255,255,255,.9); margin-bottom: 20px;
+  }
+  .desk-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+  .desk-id { font-weight: 600; font-size: 18px; }
+  .desk-row { font-size: 12px; color: var(--text-muted); }
+  .badge {
+    font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em;
+    padding: 5px 10px; border-radius: 999px;
+  }
+  .badge.normal { background: #f3f4f6; color: #4b5563; }
+  .badge.warn { background: #fef3c7; color: #92400e; }
+  .badge.danger { background: #fee2e2; color: #991b1b; }
+
+  .score-row { display: flex; align-items: baseline; gap: 10px; margin-bottom: 16px; }
+  .spike-box {
+    text-align: right; padding: 8px 14px; border-radius: 10px;
+    background: #f5f5f5; border: 1px solid var(--border);
+    align-self: center;
+  }
+  .spike-count { font-size: 22px; font-weight: 600; line-height: 1; color: var(--text); }
+  .spike-label {
+    font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--text-soft); font-weight: 500; margin-top: 4px;
+  }
+  .desk-big.warn .spike-box { background: #fef3c7; border-color: #fcd34d; }
+  .desk-big.warn .spike-count { color: #92400e; }
+  .desk-big.danger .spike-box { background: #fee2e2; border-color: #fca5a5; }
+  .desk-big.danger .spike-count { color: #991b1b; }
+  .score { font-size: 64px; font-weight: 600; letter-spacing: -0.03em; line-height: 1; }
+  .score-max { font-size: 18px; color: var(--text-soft); }
+  .bar { height: 6px; width: 100%; background: #f0f0f0; border-radius: 3px; overflow: hidden; margin-bottom: 24px; }
+  .bar-fill { height: 100%; background: var(--ok); transition: width .4s, background .3s; }
+
+  .sensors { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  .sensor {
+    background: #fafafa; border: 1px solid #f0f0f0; border-radius: 10px;
+    padding: 16px 12px; text-align: center;
+  }
+  .sensor.active { background: #eef7ee; border-color: #cfe8d0; }
+  .sensor .name {
+    font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em;
+    color: var(--text-soft); font-weight: 600; margin-bottom: 6px;
+  }
+  .sensor .val { font-size: 18px; font-family: 'JetBrains Mono', monospace; font-weight: 500; }
+  .sensor .sub { font-size: 10px; color: var(--text-soft); margin-top: 4px; }
+
+  .panel {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden;
+  }
+  .panel-head {
+    padding: 16px 20px; border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .panel-head h3 { font-size: 14px; font-weight: 600; margin: 0; }
+  .panel-body { max-height: 420px; overflow-y: auto; }
+
+  .alert {
+    padding: 14px 20px; border-bottom: 1px solid var(--border);
+    display: flex; gap: 12px; align-items: flex-start;
+  }
+  .alert:last-child { border-bottom: none; }
+  .alert-icon {
+    width: 32px; height: 32px; border-radius: 8px; flex-shrink: 0;
+    display: grid; place-items: center; font-size: 14px;
+  }
+  .alert-icon.warn { background: #fef3c7; color: #92400e; }
+  .alert-icon.danger { background: #fee2e2; color: #991b1b; }
+  .alert-body { flex: 1; min-width: 0; }
+  .alert-title { font-size: 13px; font-weight: 500; margin: 0 0 3px; }
+  .alert-reason { font-size: 12px; color: var(--text-muted); margin: 0 0 4px; }
+  .alert-time { font-size: 11px; color: var(--text-soft); font-family: 'JetBrains Mono', monospace; }
+
+  .log-wrap { margin-top: 32px; }
+  table { width: 100%; border-collapse: collapse; }
+  thead th {
+    text-align: left; font-size: 11px; text-transform: uppercase;
+    letter-spacing: 0.08em; color: var(--text-soft); font-weight: 500;
+    padding: 12px 20px; border-bottom: 1px solid var(--border); background: #fafafa;
+  }
+  tbody td { padding: 12px 20px; border-bottom: 1px solid var(--border); font-size: 13px; }
+  tbody tr:last-child td { border-bottom: none; }
+  .mono { font-family: 'JetBrains Mono', monospace; font-size: 12px; }
+
+  /* Action buttons for review (on the desk card itself since only 1 desk) */
+  .review-actions { display: flex; gap: 10px; margin-top: 20px; }
+  .review-actions.hidden { display: none; }
+  .action-btn {
+    flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    padding: 11px 14px; border-radius: 10px; border: 1px solid var(--border);
+    background: #fff; cursor: pointer; font-family: inherit; font-size: 13px; font-weight: 500;
+    transition: all .15s;
+  }
+  .action-btn.ok { color: var(--ok); }
+  .action-btn.ok:hover { background: #eef7ee; border-color: #cfe8d0; }
+  .action-btn.bad { color: var(--danger); }
+  .action-btn.bad:hover { background: #fef4f4; border-color: #fecaca; }
+
+  @media (max-width: 900px) {
+    .grid-main { grid-template-columns: 1fr; }
+    .stats { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 640px) {
+    .container { padding: 20px; }
+    header.top { flex-direction: column; align-items: flex-start; gap: 16px; }
+  }
+
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #e0e0e0; border-radius: 4px; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header class="top">
+    <div class="brand">
+      <div class="logo">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          <circle cx="12" cy="12" r="2.5" fill="#fff"/>
+        </svg>
+      </div>
+      <div>
+        <h1>Anti-Cheat Dashboard</h1>
+        <p>IoT-Based Suspicious Activity Monitoring</p>
+      </div>
+    </div>
+    <div class="header-right">
+      <div>
+        <div class="time">• <span id="clock">--:--:--</span></div>
+        <div class="time" style="margin-top:2px;">• Single desk prototype</div>
+      </div>
+      <div class="status-pill" style="align-self:center;">
+        <span class="dot" id="conn-dot"></span>
+        <span id="conn-text">Live · ESP32 connected</span>
+      </div>
+    </div>
+  </header>
+
+  <!-- Stats -->
+  <div class="stats">
+    <div class="stat">
+      <div class="label">Peak Score</div>
+      <div class="value"><span id="stat-peak">0</span><span class="unit">/100</span></div>
+      <div class="sub">Highest reached this session</div>
+    </div>
+    <div class="stat">
+      <div class="label">Events Today</div>
+      <div class="value" id="stat-events">0</div>
+      <div class="sub">Since session start</div>
+    </div>
+    <div class="stat">
+      <div class="label">Status</div>
+      <div class="value" id="stat-status">Normal</div>
+      <div class="sub" id="stat-status-sub">All sensors nominal</div>
+    </div>
+  </div>
+
+  <!-- Main grid -->
+  <div class="grid-main">
+
+    <!-- Single desk card -->
+    <div>
+      <div class="section-title">
+        <h2>Monitored Desk</h2>
+        <span class="hint">Live sensor feed</span>
+      </div>
+      <div id="desk-container"></div>
+    </div>
+
+    <!-- Alerts -->
+    <div>
+      <div class="section-title">
+        <h2>Live Alerts</h2>
+        <span class="hint">Newest first</span>
+      </div>
+      <div class="panel">
+        <div class="panel-head">
+          <h3>Suspicious Events</h3>
+          <span class="hint" id="alert-count">0 total</span>
+        </div>
+        <div class="panel-body" id="alerts">
+          <div class="alert" style="justify-content:center;color:var(--text-soft);font-size:12px;">
+            Waiting for activity…
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Activity log -->
+  <div class="log-wrap">
+    <div class="section-title">
+      <h2>Activity Records</h2>
+      <span class="hint">Last 20 events</span>
+    </div>
+    <div class="panel">
+      <table>
+        <thead>
+          <tr>
+            <th>Time</th>
+            <th>Activity</th>
+            <th>Sensor</th>
+            <th>Score Δ</th>
+            <th>Reason</th>
+          </tr>
+        </thead>
+        <tbody id="log">
+          <tr><td colspan="5" style="text-align:center;color:var(--text-soft);padding:24px;">No events recorded yet</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ============================================================
+// DATA SOURCE CONFIGURATION
+// ------------------------------------------------------------
+// Set ESP32_URL to the IP printed by the ESP32 Serial Monitor.
+// Keep USE_REAL_SENSOR false only when you want the built-in demo simulator.
+// ============================================================
+const USE_REAL_SENSOR = true;
+const ESP32_URL = 'http://YOUR_ESP32_IP/data';
+const HAS_ULTRA = true; // ultrasonic sensor wired
+const POLL_INTERVAL_MS = 2000;
+
+// ---------- Desk state (single desk) ----------
+const HIGH_SPIKE_THRESHOLD = 75;
+const REPEAT_OFFENDER_AT = 3;
+
+const desk = {
+  id: 'A1', row: 'A',
+  score: 0, peak: 0,
+  ultra: 60, ir: 0,
+  caught: false, flagged: false,
+  spikeCount: 0,
+  wasAboveSpike: false,
+};
+
+const alerts = [];
+const logEntries = [];
+let eventCount = 0;
+
+// Scoring rules (from the project spec):
+// - Ultrasonic distance below 20 cm -> +6
+// - IR proximity trigger -> +7
+// - Both sensors active in the same reading -> +5 bonus
+// - No trigger -> -6 decay
+// Thresholds: 0-39 Normal, 40-69 Suspicious, 70+ High Risk
+
+function classify(score) {
+  if (score >= 70) return 'danger';
+  if (score >= 40) return 'warn';
+  return 'normal';
+}
+function badgeLabel(cls) {
+  return cls === 'danger' ? 'High Risk' : cls === 'warn' ? 'Suspicious' : 'Normal';
+}
+
+function renderDesk() {
+  const el = document.getElementById('desk-container');
+  if (desk.caught) {
+    el.innerHTML = `
+      <div class="desk-big caught">
+        <div class="caught-banner">CAUGHT</div>
+        <div class="caught-note">Sensors disabled · seat vacated</div>
+      </div>`;
+    return;
+  }
+  const cls = classify(desk.score);
+  const barColor = cls === 'danger' ? 'var(--danger)' : cls === 'warn' ? 'var(--warn)' : 'var(--ok)';
+  const showActions = desk.flagged;
+  el.innerHTML = `
+    <div class="desk-big ${cls === 'normal' ? '' : cls}">
+      <div class="desk-head">
+        <div>
+          <div class="desk-id">Desk ${desk.id}</div>
+          <div class="desk-row">Row ${desk.row}</div>
+        </div>
+        <div style="display:flex; gap:6px; align-items:center;">
+          ${desk.spikeCount >= REPEAT_OFFENDER_AT ? `<span class="badge danger" style="background:#991b1b;color:#fff;">⚠ Repeat Offender</span>` : ''}
+          <span class="badge ${cls}">${badgeLabel(cls)}</span>
+        </div>
+      </div>
+      <div class="score-row" style="justify-content:space-between;">
+        <div>
+          <span class="score">${desk.score}</span>
+          <span class="score-max">/ 100</span>
+        </div>
+        <div class="spike-box" title="Times score crossed ${HIGH_SPIKE_THRESHOLD}">
+          <div class="spike-count">${desk.spikeCount}</div>
+          <div class="spike-label">High-risk spikes</div>
+        </div>
+      </div>
+      <div class="bar"><div class="bar-fill" style="width:${desk.score}%;background:${barColor}"></div></div>
+      <div class="sensors">
+        <div class="sensor ${HAS_ULTRA && desk.ultra < 20 ? 'active' : ''}">
+          <div class="name">Ultrasonic</div>
+          <div class="val">${HAS_ULTRA ? desk.ultra + ' cm' : '—'}</div>
+          <div class="sub">Distance</div>
+        </div>
+        <div class="sensor ${desk.ir ? 'active' : ''}">
+          <div class="name">IR</div>
+          <div class="val">${desk.ir ? 'NEAR' : 'clear'}</div>
+          <div class="sub">Proximity</div>
+        </div>
+      </div>
+      <div class="review-actions ${showActions ? '' : 'hidden'}">
+        <button class="action-btn ok" onclick="resolveDesk(true)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          All Good
+        </button>
+        <button class="action-btn bad" onclick="resolveDesk(false)">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          Caught
+        </button>
+      </div>
+    </div>`;
+}
+
+function renderStats() {
+  document.getElementById('stat-peak').textContent = desk.peak;
+  document.getElementById('stat-events').textContent = eventCount;
+  const cls = desk.caught ? 'danger' : classify(desk.score);
+  const label = desk.caught ? 'Caught' : badgeLabel(cls);
+  document.getElementById('stat-status').textContent = label;
+  document.getElementById('stat-status-sub').textContent =
+    desk.caught ? 'Monitoring stopped for this desk'
+    : cls === 'danger' ? 'Immediate attention required'
+    : cls === 'warn' ? 'Flagged — review recommended'
+    : 'All sensors nominal';
+}
+
+function renderAlerts() {
+  const el = document.getElementById('alerts');
+  document.getElementById('alert-count').textContent = `${alerts.length} total`;
+  if (alerts.length === 0) {
+    el.innerHTML = `<div class="alert" style="justify-content:center;color:var(--text-soft);font-size:12px;">No suspicious activity</div>`;
+    return;
+  }
+  el.innerHTML = alerts.slice(0, 15).map(a => `
+    <div class="alert">
+      <div class="alert-icon ${a.level}">!</div>
+      <div class="alert-body">
+        <p class="alert-title">${badgeLabel(a.level)} — score ${a.score}</p>
+        <p class="alert-reason">${a.reason}</p>
+        <p class="alert-time">${a.time}</p>
+      </div>
+    </div>`).join('');
+}
+
+function renderLog() {
+  const el = document.getElementById('log');
+  if (logEntries.length === 0) return;
+  el.innerHTML = logEntries.slice(0, 20).map(l => `
+    <tr>
+      <td class="mono">${l.time}</td>
+      <td>${l.activity}</td>
+      <td class="mono">${l.sensor}</td>
+      <td style="color:${l.delta > 0 ? 'var(--danger)' : 'var(--ok)'}">
+        ${l.delta > 0 ? '+' : ''}${l.delta}
+      </td>
+      <td style="color:var(--text-muted)">${l.reason}</td>
+    </tr>`).join('');
+}
+
+function resolveDesk(cleared) {
+  const priorScore = desk.score;
+  desk.ir = 0; desk.ultra = 60;
+  if (cleared) {
+    desk.score = 0;
+    desk.flagged = false;
+    desk.peak = 0;
+    desk.spikeCount = 0;
+    desk.wasAboveSpike = false;
+  } else {
+    desk.caught = true;
+    desk.score = 0;
+    desk.flagged = false;
+  }
+  alerts.length = 0;
+  eventCount++;
+  logEntries.unshift({
+    time: nowStr(),
+    activity: cleared ? 'Reviewed — cleared by invigilator' : 'CAUGHT — confirmed by invigilator',
+    sensor: 'MANUAL',
+    delta: -priorScore,
+    reason: cleared ? 'False alarm, no suspicious activity found' : 'Cheating confirmed on-site',
+  });
+  renderAll();
+}
+
+function nowStr() {
+  return new Date().toLocaleTimeString('en-US', { hour12: true });
+}
+function tickClock() { document.getElementById('clock').textContent = nowStr(); }
+
+function setConnection(online) {
+  const dot = document.getElementById('conn-dot');
+  const text = document.getElementById('conn-text');
+  if (online) { dot.classList.remove('offline'); text.textContent = 'Live · ESP32 connected'; }
+  else { dot.classList.add('offline'); text.textContent = 'Disconnected · ESP32 offline'; }
+}
+
+// ============================================================
+// SCORING ENGINE — runs on each sensor tick (real or simulated)
+// ============================================================
+function processSensorReading(ultra, ir) {
+  if (desk.caught) return; // sensors ignored once caught
+
+  desk.ultra = ultra; desk.ir = ir;
+
+  let delta = 0;
+  const reasons = [];
+  const ULTRA_TRIGGER_CM = 20;
+  const ultraClose = HAS_ULTRA && ultra < ULTRA_TRIGGER_CM;
+  if (ultraClose) { delta += 6; reasons.push('bending/leaning close (ultrasonic ' + ultra + 'cm)'); }
+  if (ir) { delta += 7; reasons.push('activity near neighboring desk (IR)'); }
+
+  const activeCount = (ultraClose ? 1 : 0) + (ir ? 1 : 0);
+  if (activeCount >= 2) { delta += 5; reasons.push('multiple sensors triggered'); }
+  if (delta === 0) delta = -6; // idle decay — faster drop when no activity
+
+  desk.score = Math.max(0, Math.min(100, desk.score + delta));
+  if (desk.score > desk.peak) desk.peak = desk.score;
+
+  // sticky flag with peak lock
+  if (desk.score >= 40) desk.flagged = true;
+
+  // count rising-edge crossings of HIGH_SPIKE_THRESHOLD (e.g. 75)
+  const nowAbove = desk.score >= HIGH_SPIKE_THRESHOLD;
+  if (nowAbove && !desk.wasAboveSpike) {
+    desk.spikeCount++;
+    eventCount++;
+    logEntries.unshift({
+      time: nowStr(),
+      activity: `High-risk spike #${desk.spikeCount} (crossed ${HIGH_SPIKE_THRESHOLD})`,
+      sensor: 'SCORE',
+      delta: 0,
+      reason: desk.spikeCount >= REPEAT_OFFENDER_AT ? 'REPEAT OFFENDER — manual check strongly advised' : 'Score crossed the high-risk line',
+    });
+  }
+  desk.wasAboveSpike = nowAbove;
+
+  if (delta > 0 && reasons.length) {
+    eventCount++;
+    logEntries.unshift({
+      time: nowStr(),
+      activity: reasons[0],
+      sensor: ir ? 'IR' : 'ULTRA',
+      delta,
+      reason: reasons.join(' · '),
+    });
+    if (logEntries.length > 100) logEntries.pop();
+
+    const cls = classify(desk.score);
+    if (cls !== 'normal') {
+      alerts.unshift({ level: cls, score: desk.score, reason: reasons.join(' · '), time: nowStr() });
+      if (alerts.length > 40) alerts.pop();
+    }
+  }
+  renderAll();
+}
+
+function renderAll() {
+  renderDesk(); renderStats(); renderAlerts(); renderLog();
+}
+
+// ============================================================
+// SENSOR SOURCES
+// ============================================================
+
+// --- Simulator (demo mode) ---
+function simulateTick() {
+  const ultra = 10 + Math.floor(Math.random() * 70);
+  const ir = Math.random() < 0.1 ? 1 : 0;
+  processSensorReading(ultra, ir);
+}
+
+// --- Real ESP32 fetcher ---
+async function fetchFromESP32() {
+  try {
+    const res = await fetch(ESP32_URL, { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const data = await res.json();
+    // Expected JSON shape: { ultra: <distance_cm>, ir: 0|1 }
+    processSensorReading(
+      Number(data.ultra) || 200,
+      Number(data.ir) || 0
+    );
+    setConnection(true);
+  } catch (err) {
+    setConnection(false);
+    console.warn('ESP32 fetch failed:', err);
+  }
+}
+
+// --- Init ---
+renderAll();
+tickClock();
+setInterval(tickClock, 1000);
+
+if (USE_REAL_SENSOR) {
+  setConnection(false); // will flip true on first successful fetch
+  setInterval(fetchFromESP32, POLL_INTERVAL_MS);
+  fetchFromESP32();
+} else {
+  setInterval(simulateTick, 2500);
+}
+</script>
+</body>
+</html>
