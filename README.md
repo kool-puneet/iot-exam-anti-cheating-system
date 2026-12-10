@@ -2,6 +2,12 @@
 
 An ESP32-based, camera-free prototype that monitors a single examination desk using an HC-SR04 ultrasonic sensor and an IR proximity module. The ESP32 exposes sensor readings over HTTP; a browser dashboard converts readings into an explainable suspicion score, displays alerts, and records activity for an invigilator to review.
 
+
+
+https://github.com/user-attachments/assets/33841ade-226a-4fda-830f-dc11c45ef810
+
+
+
 > **Important:** This prototype is an assistance tool, not an automated cheating detector. Sensor readings can have innocent explanations. The invigilator makes the final decision.
 
 ## Features
